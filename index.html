@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>e-DEP · Prescription numérique</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+
+    .step-enter { animation: stepIn .25s ease-out forwards; }
+    @keyframes stepIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .card-tap { transition: transform .12s ease, background .12s ease; cursor: pointer; }
+    .card-tap:active { transform: scale(0.97); }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 3px;
+      background: #e2e8f0; outline: none; width: 100%;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #2563eb; cursor: pointer;
+      box-shadow: 0 2px 8px rgba(37,99,235,.35);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #2563eb; cursor: pointer; border: none;
+    }
+
+    .confetti-pop { animation: confettiPop .5s cubic-bezier(.34,1.56,.64,1) forwards; }
+    @keyframes confettiPop {
+      0%   { transform: scale(0); opacity: 0; }
+      60%  { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .timer-pop { animation: timerPop .4s cubic-bezier(.34,1.56,.64,1) .2s both; }
+    @keyframes timerPop {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; -webkit-appearance: none; appearance: none; padding-right: 36px !important; }
+
+    .scroll-section { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+  </style>
+</head>
+<body class="bg-slate-50">
+
+<div id="app" class="max-w-sm mx-auto min-h-screen flex flex-col" style="max-height: 100dvh; overflow: hidden;">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between flex-shrink-0 shadow-sm z-10">
+    <div class="flex items-center gap-2.5">
+      <button id="btn-back" onclick="prevStep()"
+        class="hidden w-9 h-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 active:bg-slate-200 transition-colors mr-1">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <div class="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center shadow-sm shadow-blue-200">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <rect x="3" y="2" width="10" height="12" rx="2" stroke="white" stroke-width="1.5"/>
+          <path d="M6 6H10M6 9H9" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="5" cy="6" r="0.75" fill="white"/>
+          <circle cx="5" cy="9" r="0.75" fill="white"/>
+        </svg>
+      </div>
+      <span class="font-bold text-slate-800 tracking-tight">e-DEP</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="timer-display" class="hidden items-center gap-1.5 bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-1.5 rounded-full">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+          <circle cx="5.5" cy="5.5" r="4.5" stroke="#3b82f6" stroke-width="1.4"/>
+          <path d="M5.5 3V5.5L7 7" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <span id="timer-text">0s</span>
+      </div>
+      <span id="step-indicator" class="text-xs text-slate-400 font-medium"></span>
+    </div>
+  </header>
+
+  <!-- ═══ PROGRESS BAR ═══ -->
+  <div id="progress-wrap" class="hidden bg-white flex-shrink-0">
+    <div class="h-1 bg-slate-100">
+      <div id="progress-bar" class="h-1 bg-blue-600 transition-all duration-500 ease-out" style="width:0%"></div>
+    </div>
+    <div id="step-labels" class="flex px-4 pt-2 pb-1.5 gap-0 justify-between"></div>
+  </div>
+
+  <!-- ═══ MAIN SCROLL AREA ═══ -->
+  <main id="main" class="flex-1 scroll-section"></main>
+
+  <!-- ═══ FOOTER BUTTONS ═══ -->
+  <footer id="footer" class="bg-white border-t border-slate-100 px-4 py-3 flex-shrink-0"></footer>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<script>
+// ─────────────────────────────────────────────────────────
+//  CONFIG & DATA
+// ─────────────────────────────────────────────────────────
+const TREATMENTS = {
+  ppc: {
+    id:'ppc', short:'PPC', tag:'DAP', tagColor:'emerald', forfait:8,
+    label:'Pression positive continue',
+    desc:'Traitement du syndrome d\'apnées (SAHOS)',
+    dureeInit:'4 mois', dureePro:'12 mois',
+    pathoDef:'Syndrome d\'apnées obstructives (SAHOS)',
+    gazoRequired: false,
+    fields:[
+      { id:'pression',    label:'Pression thérapeutique', unit:'cmH₂O', type:'range',  min:4,   max:20,  step:0.5, default:9,   hint:'Réglage habituel : 8–12 cmH₂O' },
+      { id:'interface',   label:'Interface',               unit:'',      type:'chips',  options:['Nasale','Faciale','Narinaire'], default:'Nasale' },
+      { id:'duree_usage', label:'Durée d\'utilisation',    unit:'h/nuit',type:'stepper',min:1,   max:14,  step:1,   default:7 },
+      { id:'modele',      label:'Appareil',                unit:'',      type:'select', options:['Non précisé','ResMed AirSense 11','Philips DreamStation 2','Sefam D-Sleep','Löwenstein Prisma Smart','Autre'], default:'Non précisé' },
+    ],
+  },
+  o2c: {
+    id:'o2c', short:'O₂ Conc.', tag:'DEP', tagColor:'blue', forfait:1,
+    label:'Oxygénothérapie concentrateur',
+    desc:'Poste fixe ± déambulation avec bouteille',
+    dureeInit:'3 mois', dureePro:'12 mois',
+    pathoDef:'Bronchite chronique / BPCO',
+    gazoRequired: true,
+    fields:[
+      { id:'debit',       label:'Débit au repos',         unit:'L/min',  type:'range',  min:0.5, max:6,   step:0.5, default:2,   hint:'Débit prescrit au repos' },
+      { id:'duree_usage', label:'Durée d\'utilisation',   unit:'h/jour', type:'stepper',min:1,   max:24,  step:1,   default:15 },
+      { id:'ambulation',  label:'Déambulation',           unit:'',       type:'toggle', default:false, hint:'Bouteille portable associée' },
+      { id:'poste_fixe',  label:'Poste fixe',             unit:'',       type:'toggle', default:true },
+    ],
+  },
+  o2l: {
+    id:'o2l', short:'O₂ Liquide', tag:'DEP', tagColor:'blue', forfait:2,
+    label:'Oxygénothérapie liquide',
+    desc:'Déambulation possible, plus de confort',
+    dureeInit:'3 mois', dureePro:'12 mois',
+    pathoDef:'Bronchite chronique / BPCO',
+    gazoRequired: true,
+    fields:[
+      { id:'debit',       label:'Débit au repos',          unit:'L/min',  type:'range',  min:0.5, max:10,  step:0.5, default:2.5, hint:'Débit prescrit au repos' },
+      { id:'debit_effort',label:'Débit à l\'effort',       unit:'L/min',  type:'range',  min:0.5, max:10,  step:0.5, default:4,   hint:'Si différent du débit repos' },
+      { id:'duree_usage', label:'Durée d\'utilisation',    unit:'h/jour', type:'stepper',min:1,   max:24,  step:1,   default:15 },
+      { id:'ambulation',  label:'Déambulation',            unit:'',       type:'toggle', default:true },
+    ],
+  },
+  vni: {
+    id:'vni', short:'VNI', tag:'DEP', tagColor:'blue', forfait:5,
+    label:'Ventilation non invasive',
+    desc:'Masque nasal ou facial, usage nocturne',
+    dureeInit:'3 mois', dureePro:'12 mois',
+    pathoDef:'Autre affection neuromusculaire',
+    gazoRequired: true,
+    fields:[
+      { id:'ipap',        label:'Pression insp. (IPAP)',  unit:'cmH₂O',  type:'range',  min:4,   max:40,  step:1,   default:18,  hint:'Pression inspiratoire maximale' },
+      { id:'epap',        label:'Pression exp. (EPAP)',   unit:'cmH₂O',  type:'range',  min:4,   max:25,  step:1,   default:8,   hint:'Pression expiratoire positive' },
+      { id:'interface',   label:'Interface',              unit:'',        type:'chips',  options:['Nasale','Faciale','Narinaire'], default:'Faciale' },
+      { id:'duree_usage', label:'Durée d\'utilisation',   unit:'h/nuit', type:'stepper',min:1,   max:16,  step:1,   default:8 },
+      { id:'modele',      label:'Appareil',               unit:'',        type:'select', options:['Non précisé','ResMed Lumis','Philips Trilogy','Sefam S.Box','Löwenstein Prisma Vent','Autre'], default:'Non précisé' },
+    ],
+  },
+};
+
+const PATHOLOGIES = [
+  'Syndrome d\'apnées obstructives (SAHOS)',
+  'Syndrome obésité-hypoventilation (SOH)',
+  'Bronchite chronique / BPCO',
+  'Asthme grave avec dyspnée continue',
+  'Fibrose pulmonaire / processus interstitiel',
+  'Emphysème primitif',
+  'Cyphoscoliose',
+  'Dilatations bronchiques étendues',
+  'Myopathie',
+  'Autre affection neuromusculaire',
+  'Mucoviscidose',
+  'Dysplasie bronchopulmonaire',
+  'Pneumoconiose',
+  'Autre pathologie',
+];
+
+const STEP_LABELS = ['Traitement','Patient','Paramètres','Gazométrie','Étiologie','Récap'];
+
+// ─────────────────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────────────────
+let S = {
+  step: -1,
+  startTime: null,
+  timerInterval: null,
+  d: {
+    typedemande: '',   // initiale | prolongation | modification
+    traitement:  '',   // ppc | o2c | o2l | vni
+    patient: { nom:'', prenom:'', ddn:'', nss:'', ald:false, urgence:false, domicile:true },
+    params: {},
+    gazo: { show:false, date:'', pH_air:'', PaO2_air:'', PaO2_O2:'', PaCO2:'', SpO2:'' },
+    etio: { principale:'', secondaire:'' },
+  }
+};
+
+// ─────────────────────────────────────────────────────────
+//  TIMER
+// ─────────────────────────────────────────────────────────
+function startTimer() {
+  S.startTime = Date.now();
+  const wrap = document.getElementById('timer-display');
+  wrap.classList.remove('hidden');
+  wrap.classList.add('flex');
+  S.timerInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - S.startTime) / 1000);
+    document.getElementById('timer-text').textContent = s < 60 ? s+'s' : Math.floor(s/60)+'m'+(s%60)+'s';
+  }, 500);
+}
+function stopTimer() { if (S.timerInterval) { clearInterval(S.timerInterval); S.timerInterval = null; } }
+function elapsed() { return S.startTime ? Math.floor((Date.now() - S.startTime) / 1000) : 0; }
+
+// ─────────────────────────────────────────────────────────
+//  NAVIGATION
+// ─────────────────────────────────────────────────────────
+function goTo(n) {
+  S.step = n;
+  const main = document.getElementById('main');
+  main.classList.remove('step-enter');
+  void main.offsetWidth;
+  main.classList.add('step-enter');
+  main.scrollTop = 0;
+  updateChrome();
+  render();
+}
+function nextStep() {
+  if (!validate()) return;
+  if (S.step < STEP_LABELS.length - 1) goTo(S.step + 1);
+}
+function prevStep() {
+  if (S.step > 0) goTo(S.step - 1);
+  else if (S.step === 0) showSplash();
+}
+
+// ─────────────────────────────────────────────────────────
+//  VALIDATION
+// ─────────────────────────────────────────────────────────
+function validate() {
+  if (S.step === 0 && !S.d.traitement)
+    return toast('Veuillez sélectionner un traitement.'), false;
+  if (S.step === 1) {
+    const p = S.d.patient;
+    if (!p.nom.trim() || !p.prenom.trim() || !p.ddn)
+      return toast('Nom, prénom et date de naissance sont requis.'), false;
+  }
+  if (S.step === 4 && !S.d.etio.principale)
+    return toast('Veuillez sélectionner une étiologie principale.'), false;
+  return true;
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'fixed bottom-24 inset-x-4 max-w-sm mx-auto bg-red-500 text-white text-sm px-4 py-3 rounded-2xl shadow-xl z-50 text-center font-medium';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.style.opacity = '0', 2200);
+  setTimeout(() => el.remove(), 2600);
+  el.style.transition = 'opacity .4s';
+}
+
+// ─────────────────────────────────────────────────────────
+//  CHROME UPDATE (header + progress)
+// ─────────────────────────────────────────────────────────
+function updateChrome() {
+  const btnBack   = document.getElementById('btn-back');
+  const progWrap  = document.getElementById('progress-wrap');
+  const stepInd   = document.getElementById('step-indicator');
+  const bar       = document.getElementById('progress-bar');
+  const labels    = document.getElementById('step-labels');
+
+  if (S.step < 0) {
+    btnBack.classList.add('hidden');   btnBack.classList.remove('flex');
+    progWrap.classList.add('hidden');
+    stepInd.textContent = '';
+  } else {
+    btnBack.classList.remove('hidden'); btnBack.classList.add('flex');
+    progWrap.classList.remove('hidden');
+    stepInd.textContent = `${S.step + 1}/${STEP_LABELS.length}`;
+    bar.style.width = `${((S.step + 1) / STEP_LABELS.length) * 100}%`;
+
+    labels.innerHTML = STEP_LABELS.map((l, i) => `
+      <div class="flex flex-col items-center gap-0.5 flex-1">
+        <div class="w-1.5 h-1.5 rounded-full ${i < S.step ? 'bg-blue-600' : i === S.step ? 'bg-blue-600' : 'bg-slate-200'}"></div>
+        <span class="text-[9px] font-medium ${i === S.step ? 'text-blue-700' : i < S.step ? 'text-blue-400' : 'text-slate-300'} leading-none">${l}</span>
+      </div>
+    `).join('');
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  RENDER DISPATCHER
+// ─────────────────────────────────────────────────────────
+function render() {
+  switch (S.step) {
+    case 0: renderTraitement(); break;
+    case 1: renderPatient();    break;
+    case 2: renderParams();     break;
+    case 3: renderGazo();       break;
+    case 4: renderEtio();       break;
+    case 5: renderRecap();      break;
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  SPLASH
+// ─────────────────────────────────────────────────────────
+function showSplash() {
+  stopTimer();
+  S.step = -1; updateChrome();
+
+  document.getElementById('main').innerHTML = `
+    <div class="flex flex-col px-5 py-6 gap-6 min-h-[calc(100dvh-7rem)]">
+
+      <!-- HERO -->
+      <div class="flex-1 flex flex-col items-center justify-center text-center gap-5 pb-4">
+        <div class="w-20 h-20 bg-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-200">
+          <svg width="38" height="38" viewBox="0 0 38 38" fill="none">
+            <rect x="8" y="5" width="22" height="28" rx="4" stroke="white" stroke-width="2"/>
+            <path d="M13 13H25M13 19H22M13 25H19" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="10.5" cy="13" r="1.5" fill="#93c5fd"/>
+            <circle cx="10.5" cy="19" r="1.5" fill="#93c5fd"/>
+            <circle cx="10.5" cy="25" r="1.5" fill="#93c5fd"/>
+          </svg>
+        </div>
+
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">e-DEP</h1>
+          <p class="text-slate-500 text-sm mt-1.5 leading-relaxed">Prescription de soins respiratoires<br>à domicile — <span class="text-blue-600 font-semibold">en moins d'une minute</span></p>
+        </div>
+
+        <div class="flex gap-3 w-full max-w-xs">
+          <div class="flex-1 bg-blue-50 rounded-2xl p-3.5 text-center">
+            <div class="text-2xl font-extrabold text-blue-700">&lt; 1min</div>
+            <div class="text-xs text-blue-500 mt-0.5 font-medium">par prescription</div>
+          </div>
+          <div class="flex-1 bg-emerald-50 rounded-2xl p-3.5 text-center">
+            <div class="text-2xl font-extrabold text-emerald-700">4</div>
+            <div class="text-xs text-emerald-600 mt-0.5 font-medium">traitements</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTAs -->
+      <div class="space-y-3">
+        <button onclick="startRequest('initiale')"
+          class="card-tap w-full bg-blue-600 text-white font-bold py-4 px-5 rounded-2xl flex items-center justify-between shadow-lg shadow-blue-200">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-blue-500 rounded-xl flex items-center justify-center">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M10 4V16M4 10H16" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="text-left">
+              <div class="font-bold leading-tight">Nouvelle demande</div>
+              <div class="text-blue-200 text-xs font-normal">Demande initiale</div>
+            </div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M6.5 4.5L11.5 9L6.5 13.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <div class="flex gap-2.5">
+          <button onclick="startRequest('prolongation')"
+            class="card-tap flex-1 bg-white border-2 border-slate-200 py-3.5 rounded-2xl flex flex-col items-center gap-1.5 text-slate-700">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <path d="M5 11C5 7.686 7.686 5 11 5C14.314 5 17 7.686 17 11C17 14.314 14.314 17 11 17" stroke="#64748b" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M11 17L8 14M11 17L14 14" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="text-xs font-semibold">Prolongation</span>
+          </button>
+          <button onclick="startRequest('modification')"
+            class="card-tap flex-1 bg-white border-2 border-slate-200 py-3.5 rounded-2xl flex flex-col items-center gap-1.5 text-slate-700">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <path d="M14.5 4.5L17.5 7.5L8 17H5V14L14.5 4.5Z" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="text-xs font-semibold">Modification</span>
+          </button>
+        </div>
+
+        <p class="text-center text-xs text-slate-400 pt-1">Prototype de démonstration · aucune donnée sauvegardée</p>
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = '';
+}
+
+function startRequest(type) {
+  S.d = {
+    typedemande: type, traitement: '',
+    patient: { nom:'', prenom:'', ddn:'', nss:'', ald:false, urgence:false, domicile:true },
+    params: {}, gazo: { show:false, date:'', pH_air:'', PaO2_air:'', PaO2_O2:'', PaCO2:'', SpO2:'' },
+    etio: { principale:'', secondaire:'' },
+  };
+  startTimer();
+  goTo(0);
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 0 — TRAITEMENT
+// ─────────────────────────────────────────────────────────
+function renderTraitement() {
+  const typeLabel = { initiale:'Nouvelle demande', prolongation:'Prolongation', modification:'Modification de prescription' }[S.d.typedemande];
+
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 bg-blue-50 text-blue-700 text-xs font-semibold px-3 py-1.5 rounded-full mb-3">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1L6.25 4H9.5L7 5.75L8 9L5 7.25L2 9L3 5.75L0.5 4H3.75L5 1Z" fill="#3b82f6"/></svg>
+          ${typeLabel}
+        </span>
+        <h2 class="text-xl font-extrabold text-slate-800">Quel traitement ?</h2>
+        <p class="text-slate-500 text-sm mt-1">Sélectionnez le type de prescription à établir</p>
+      </div>
+      <div class="space-y-3" id="trt-cards">
+        ${Object.values(TREATMENTS).map(t => trtCard(t)).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = `
+    <button onclick="nextStep()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl active:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+      Continuer →
+    </button>
+  `;
+}
+
+function trtCard(t) {
+  const sel = S.d.traitement === t.id;
+  const tagCls = sel
+    ? (t.tagColor==='emerald' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white')
+    : (t.tagColor==='emerald' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700');
+  return `
+    <div onclick="selectTrt('${t.id}')"
+      class="card-tap bg-white rounded-2xl border-2 ${sel?'border-blue-500 shadow-md shadow-blue-100':'border-slate-100'} p-4 transition-all">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 ${sel?'bg-blue-100':'bg-slate-100'} rounded-xl flex items-center justify-center flex-shrink-0 transition-colors">
+          ${trtIcon(t.id, sel)}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span class="font-bold text-slate-800 text-sm">${t.short}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${tagCls} transition-colors">${t.tag}</span>
+          </div>
+          <div class="text-xs text-slate-500 leading-snug">${t.label}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Initiale : ${t.dureeInit} · Renouvellement : ${t.dureePro}</div>
+        </div>
+        <div class="w-5 h-5 rounded-full border-2 flex-shrink-0 transition-all ${sel?'border-blue-500 bg-blue-500':'border-slate-200'} flex items-center justify-center">
+          ${sel?'<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5L4 7.5L8.5 2.5" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function trtIcon(id, sel) {
+  const c = sel ? '#2563eb' : '#94a3b8';
+  const icons = {
+    ppc: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 12C3 12 5.5 7 10 7C14.5 7 15.5 17 20 17" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="${c}" opacity=".25"/></svg>`,
+    o2c: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="9" y="4" width="6" height="14" rx="3" stroke="${c}" stroke-width="2"/><path d="M12 8V12M10.5 10H13.5" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/><path d="M9 18H15" stroke="${c}" stroke-width="2" stroke-linecap="round"/><path d="M12 18V20" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`,
+    o2l: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3C12 3 7.5 9 7.5 14C7.5 16.485 9.515 18.5 12 18.5C14.485 18.5 16.5 16.485 16.5 14C16.5 9 12 3 12 3Z" stroke="${c}" stroke-width="2"/><path d="M12 18.5V21" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`,
+    vni: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2 12C2 12 6 6 12 6C18 6 22 12 22 12" stroke="${c}" stroke-width="2" stroke-linecap="round"/><path d="M7 12C7 12 9 9 12 9C15 9 17 12 17 12" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="2.5" ry="2" fill="${c}" opacity=".3"/></svg>`,
+  };
+  return icons[id] || '';
+}
+
+function selectTrt(id) {
+  S.d.traitement = id;
+  // Set default pathology
+  const t = TREATMENTS[id];
+  if (t && !S.d.etio.principale) S.d.etio.principale = t.pathoDef;
+  // Initialize params with defaults
+  S.d.params = {};
+  t.fields.forEach(f => { S.d.params[f.id] = f.default; });
+  document.getElementById('trt-cards').innerHTML = Object.values(TREATMENTS).map(t => trtCard(t)).join('');
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 1 — PATIENT
+// ─────────────────────────────────────────────────────────
+function renderPatient() {
+  const p = S.d.patient;
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-5">
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-800">Patient</h2>
+        <p class="text-slate-500 text-sm mt-1">Identité et contexte clinique</p>
+      </div>
+
+      <button onclick="fillDemo()"
+        class="card-tap w-full flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold py-2.5 px-4 rounded-xl">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1L8.5 5H13L9.25 7.5L10.75 12L7 9.5L3.25 12L4.75 7.5L1 5H5.5L7 1Z" fill="#d97706"/></svg>
+        Remplir avec un patient démo
+      </button>
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Nom *</label>
+            <input id="p-nom" type="text" value="${p.nom}" oninput="S.d.patient.nom=this.value"
+              placeholder="DUPONT" autocomplete="family-name" autocorrect="off" autocapitalize="characters"
+              class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-semibold focus:border-blue-500 focus:outline-none transition-colors">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Prénom *</label>
+            <input id="p-prenom" type="text" value="${p.prenom}" oninput="S.d.patient.prenom=this.value"
+              placeholder="Jean" autocomplete="given-name" autocorrect="off"
+              class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-medium focus:border-blue-500 focus:outline-none transition-colors">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Date de naissance *</label>
+          <input id="p-ddn" type="date" value="${p.ddn}" oninput="S.d.patient.ddn=this.value"
+            max="${new Date().toISOString().split('T')[0]}"
+            class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-medium focus:border-blue-500 focus:outline-none transition-colors">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+            N° Sécu <span class="font-normal text-slate-400 normal-case tracking-normal">(optionnel)</span>
+          </label>
+          <input id="p-nss" type="text" value="${p.nss}" oninput="S.d.patient.nss=this.value"
+            placeholder="1 XX XX XX XXX XXX XX" inputmode="numeric" maxlength="21"
+            class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-mono focus:border-blue-500 focus:outline-none transition-colors">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2.5">Contexte</label>
+          <div class="flex flex-wrap gap-2" id="ctx-pills">
+            ${ctxPills()}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = `
+    <button onclick="nextStep()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl active:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+      Continuer →
+    </button>
+  `;
+}
+
+function ctxPills() {
+  const pills = [
+    { key:'ald',      label:'ALD' },
+    { key:'urgence',  label:'⚡ Urgent' },
+    { key:'domicile', label:'Domicile', defOn:true },
+  ];
+  return pills.map(({ key, label, defOn }) => {
+    const on = S.d.patient[key] !== undefined ? S.d.patient[key] : !!defOn;
+    return `<button onclick="toggleCtx('${key}')"
+      class="flex items-center gap-1.5 py-2 px-3.5 rounded-full border-2 text-xs font-semibold transition-all
+             ${on ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-500'}">
+      ${on ? '<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M2 5.5L4.5 8L9 3" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+      ${label}
+    </button>`;
+  }).join('');
+}
+
+function toggleCtx(key) {
+  S.d.patient[key] = !S.d.patient[key];
+  document.getElementById('ctx-pills').innerHTML = ctxPills();
+}
+
+function fillDemo() {
+  S.d.patient = { nom:'MARTIN', prenom:'Robert', ddn:'1952-03-14', nss:'1 52 03 75 108 421 47', ald:true, urgence:false, domicile:true };
+  renderPatient();
+  animMain();
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 2 — PARAMÈTRES (dynamiques)
+// ─────────────────────────────────────────────────────────
+function renderParams() {
+  const t = TREATMENTS[S.d.traitement];
+  if (!t) { goTo(3); return; }
+
+  // Ensure defaults
+  t.fields.forEach(f => { if (S.d.params[f.id] === undefined) S.d.params[f.id] = f.default; });
+
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+          ${trtIcon(t.id, true)}
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-800">${t.short}</h2>
+          <p class="text-slate-500 text-sm">${t.label}</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 bg-slate-50 rounded-xl px-3 py-2.5">
+        <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-sm border border-slate-100">
+          <span class="text-sm font-extrabold text-slate-600">${t.forfait}</span>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-slate-700">Forfait ${t.forfait}</div>
+          <div class="text-[10px] text-slate-400">Durée : ${t.dureeInit} → ${t.dureePro} (renouvellement)</div>
+        </div>
+      </div>
+
+      <div class="space-y-5" id="param-fields">
+        ${t.fields.map(f => paramField(f)).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = `
+    <button onclick="nextStep()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl active:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+      Continuer →
+    </button>
+  `;
+}
+
+function paramField(f) {
+  const v = S.d.params[f.id] !== undefined ? S.d.params[f.id] : f.default;
+  switch (f.type) {
+    case 'range': return `
+      <div>
+        <div class="flex justify-between items-end mb-3">
+          <label class="text-sm font-bold text-slate-700 leading-tight max-w-[60%]">${f.label}</label>
+          <div class="flex items-baseline gap-1">
+            <span id="rv-${f.id}" class="text-2xl font-extrabold text-blue-700">${v}</span>
+            <span class="text-xs text-blue-500 font-medium">${f.unit}</span>
+          </div>
+        </div>
+        <input type="range" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}"
+          oninput="S.d.params['${f.id}']=parseFloat(this.value); document.getElementById('rv-${f.id}').textContent=parseFloat(this.value).toString()">
+        <div class="flex justify-between mt-1.5">
+          <span class="text-[10px] text-slate-400">${f.min} ${f.unit}</span>
+          <span class="text-[10px] text-slate-400">${f.max} ${f.unit}</span>
+        </div>
+        ${f.hint ? `<p class="text-[10px] text-slate-400 mt-1.5 flex items-center gap-1">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="4" stroke="#94a3b8" stroke-width="1.2"/><path d="M5 3.5V3.8M5 4.5V7" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round"/></svg>
+          ${f.hint}</p>` : ''}
+      </div>`;
+
+    case 'chips': return `
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-3">${f.label}</label>
+        <div class="flex flex-wrap gap-2" id="chips-${f.id}">
+          ${f.options.map(o => `
+            <button onclick="pickChip('${f.id}','${o}')"
+              class="card-tap py-2.5 px-4 rounded-xl border-2 text-sm font-semibold transition-all
+                     ${v===o?'border-blue-500 bg-blue-50 text-blue-700':'border-slate-200 text-slate-600'}">
+              ${o}
+            </button>`).join('')}
+        </div>
+      </div>`;
+
+    case 'select': return `
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-2">${f.label}</label>
+        <select onchange="S.d.params['${f.id}']=this.value"
+          class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-medium focus:border-blue-500 focus:outline-none transition-colors bg-white">
+          ${f.options.map(o => `<option value="${o}" ${v===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>`;
+
+    case 'toggle': return `
+      <div class="flex items-center justify-between py-2">
+        <div>
+          <div class="text-sm font-bold text-slate-700">${f.label}</div>
+          ${f.hint ? `<p class="text-[10px] text-slate-400 mt-0.5">${f.hint}</p>` : ''}
+        </div>
+        <button onclick="flipToggle('${f.id}')" id="tog-${f.id}"
+          class="w-12 h-7 rounded-full relative transition-colors ${v?'bg-blue-600':'bg-slate-200'}">
+          <div class="w-5 h-5 bg-white rounded-full shadow-sm absolute top-1 transition-all ${v?'right-1':'left-1'}"></div>
+        </button>
+      </div>`;
+
+    case 'stepper': return `
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-3">${f.label}</label>
+        <div class="flex items-center gap-4">
+          <button onclick="step('${f.id}',${-f.step},${f.min},${f.max})"
+            class="card-tap w-12 h-12 rounded-xl bg-slate-100 text-slate-600 text-2xl font-bold flex items-center justify-center active:bg-slate-200 transition-colors flex-shrink-0">−</button>
+          <div class="flex-1 text-center">
+            <span id="sv-${f.id}" class="text-4xl font-extrabold text-slate-800">${v}</span>
+            <span class="text-slate-500 ml-1.5 text-sm">${f.unit||''}</span>
+          </div>
+          <button onclick="step('${f.id}',${f.step},${f.min},${f.max})"
+            class="card-tap w-12 h-12 rounded-xl bg-slate-100 text-slate-600 text-2xl font-bold flex items-center justify-center active:bg-slate-200 transition-colors flex-shrink-0">+</button>
+        </div>
+      </div>`;
+
+    default: return '';
+  }
+}
+
+function pickChip(id, val) {
+  S.d.params[id] = val;
+  const t = TREATMENTS[S.d.traitement];
+  const f = t.fields.find(x => x.id === id);
+  if (f) document.getElementById(`chips-${id}`).innerHTML = f.options.map(o => `
+    <button onclick="pickChip('${id}','${o}')"
+      class="card-tap py-2.5 px-4 rounded-xl border-2 text-sm font-semibold transition-all
+             ${val===o?'border-blue-500 bg-blue-50 text-blue-700':'border-slate-200 text-slate-600'}">
+      ${o}
+    </button>`).join('');
+}
+
+function flipToggle(id) {
+  S.d.params[id] = !S.d.params[id];
+  const v = S.d.params[id];
+  const btn = document.getElementById(`tog-${id}`);
+  if (btn) {
+    btn.className = `w-12 h-7 rounded-full relative transition-colors ${v?'bg-blue-600':'bg-slate-200'}`;
+    btn.querySelector('div').className = `w-5 h-5 bg-white rounded-full shadow-sm absolute top-1 transition-all ${v?'right-1':'left-1'}`;
+  }
+}
+
+function step(id, delta, min, max) {
+  const cur = parseFloat(S.d.params[id]) || 0;
+  const nv = Math.max(min, Math.min(max, Math.round((cur + delta) * 10) / 10));
+  S.d.params[id] = nv;
+  const el = document.getElementById(`sv-${id}`);
+  if (el) el.textContent = nv;
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 3 — GAZOMÉTRIE (conditionnelle)
+// ─────────────────────────────────────────────────────────
+function renderGazo() {
+  const t = TREATMENTS[S.d.traitement];
+  const g = S.d.gazo;
+  const req = t && t.gazoRequired;
+
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-5">
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-800">Gazométrie</h2>
+        <p class="text-slate-500 text-sm mt-1">${req ? 'Recommandée pour ce traitement' : 'Optionnelle pour la PPC'}</p>
+      </div>
+
+      <!-- Toggle principal -->
+      <div class="bg-white rounded-2xl border-2 border-slate-100 p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-sm font-bold text-slate-700">Inclure une gazométrie</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${req?'Recommandé':'Optionnel'} · Résultats d'artériel ou SpO₂</div>
+          </div>
+          <button onclick="toggleGazo()" id="gazo-tog"
+            class="w-12 h-7 rounded-full relative transition-colors ${g.show?'bg-blue-600':'bg-slate-200'}">
+            <div class="w-5 h-5 bg-white rounded-full shadow-sm absolute top-1 transition-all ${g.show?'right-1':'left-1'}"></div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Champs (visibles si show) -->
+      <div id="gazo-body" class="${g.show?'space-y-4':'hidden space-y-4'}">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Date de prélèvement</label>
+          <input type="date" value="${g.date}" oninput="S.d.gazo.date=this.value"
+            max="${new Date().toISOString().split('T')[0]}"
+            class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-sm font-medium focus:border-blue-500 focus:outline-none transition-colors">
+        </div>
+        <div class="space-y-2.5">
+          ${gazoRow('pH_air',   'pH repos / air ambiant',        '',     '7.20','7.60','0.01', g.pH_air)}
+          ${gazoRow('PaO2_air', 'PaO₂ repos / air ambiant',      'mmHg', '30',  '110', '1',    g.PaO2_air)}
+          ${gazoRow('PaO2_O2',  'PaO₂ sous O₂ ou ventilation',   'mmHg', '40',  '200', '1',    g.PaO2_O2)}
+          ${gazoRow('PaCO2',    'PaCO₂ repos / air ambiant',     'mmHg', '25',  '80',  '1',    g.PaCO2)}
+          ${gazoRow('SpO2',     'SpO₂ nocturne minimale',        '%',    '70',  '100', '1',    g.SpO2)}
+        </div>
+        <!-- Alerte intelligente -->
+        <div id="gazo-alert" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 gap-2.5">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" class="flex-shrink-0 mt-0.5">
+            <path d="M8 2L14.5 14H1.5L8 2Z" stroke="#d97706" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M8 7V10M8 12V12.5" stroke="#d97706" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <p class="text-xs text-amber-800 font-medium" id="gazo-alert-text"></p>
+        </div>
+      </div>
+
+      <!-- Hint si masqué -->
+      <div id="gazo-hint" class="${g.show?'hidden':'bg-slate-50 rounded-xl p-3.5 text-center'}">
+        <p class="text-xs text-slate-400">Vous pourrez ajouter une gazométrie ultérieurement depuis le dossier patient.</p>
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = `
+    <button onclick="nextStep()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl active:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+      Continuer →
+    </button>
+  `;
+}
+
+function gazoRow(id, label, unit, min, max, step, val) {
+  return `
+    <div class="bg-white rounded-xl border-2 border-slate-100 px-3.5 py-3 flex items-center gap-3">
+      <label class="text-xs text-slate-600 flex-1 leading-tight">${label}</label>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <input type="number" value="${val||''}" placeholder="—"
+          min="${min}" max="${max}" step="${step}" inputmode="decimal"
+          oninput="S.d.gazo['${id}']=this.value; checkGazoAlert()"
+          class="w-16 border-2 border-slate-200 rounded-lg px-2 py-2 text-sm font-bold text-center focus:border-blue-500 focus:outline-none transition-colors">
+        <span class="text-[10px] text-slate-400 w-8 text-left">${unit}</span>
+      </div>
+    </div>`;
+}
+
+function toggleGazo() {
+  S.d.gazo.show = !S.d.gazo.show;
+  const on = S.d.gazo.show;
+  const tog = document.getElementById('gazo-tog');
+  tog.className = `w-12 h-7 rounded-full relative transition-colors ${on?'bg-blue-600':'bg-slate-200'}`;
+  tog.querySelector('div').className = `w-5 h-5 bg-white rounded-full shadow-sm absolute top-1 transition-all ${on?'right-1':'left-1'}`;
+  const body = document.getElementById('gazo-body');
+  const hint = document.getElementById('gazo-hint');
+  if (on) { body.classList.remove('hidden'); hint.classList.add('hidden'); }
+  else    { body.classList.add('hidden');    hint.classList.remove('hidden'); }
+}
+
+function checkGazoAlert() {
+  const g = S.d.gazo;
+  const msgs = [];
+  if (g.PaO2_air && parseFloat(g.PaO2_air) < 55)
+    msgs.push('PaO₂ < 55 mmHg : critère de remboursement O₂ satisfait ✓');
+  else if (g.PaO2_air && parseFloat(g.PaO2_air) <= 60)
+    msgs.push('PaO₂ entre 55–60 mmHg : remboursement possible avec comorbidité');
+  if (g.SpO2 && parseFloat(g.SpO2) < 88)
+    msgs.push('SpO₂ nocturne < 88% : indication VNI ou O₂ nocturne');
+  const el = document.getElementById('gazo-alert');
+  if (!el) return;
+  if (msgs.length) {
+    el.classList.remove('hidden'); el.classList.add('flex');
+    document.getElementById('gazo-alert-text').textContent = msgs.join(' · ');
+  } else {
+    el.classList.add('hidden'); el.classList.remove('flex');
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 4 — ÉTIOLOGIE
+// ─────────────────────────────────────────────────────────
+function renderEtio() {
+  const t = TREATMENTS[S.d.traitement];
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-5">
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-800">Étiologie</h2>
+        <p class="text-slate-500 text-sm mt-1">Pathologie justifiant le traitement</p>
+      </div>
+
+      <div class="space-y-3">
+        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Pathologie principale *</label>
+        <div class="space-y-2" id="patho-list">
+          ${PATHOLOGIES.map(p => pathoItem(p)).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+          Pathologie secondaire <span class="font-normal normal-case tracking-normal text-slate-400">(optionnel)</span>
+        </label>
+        <select onchange="S.d.etio.secondaire=this.value"
+          class="w-full border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm font-medium focus:border-blue-500 focus:outline-none transition-colors bg-white">
+          <option value="">— Aucune —</option>
+          ${PATHOLOGIES.map(p => `<option value="${p}" ${S.d.etio.secondaire===p?'selected':''}>${p}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  `;
+  document.getElementById('footer').innerHTML = `
+    <button onclick="nextStep()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl active:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+      Voir le récapitulatif →
+    </button>
+  `;
+}
+
+function pathoItem(p) {
+  const sel = S.d.etio.principale === p;
+  return `
+    <div onclick="pickPatho('${p.replace(/'/g,"\\'")}')"
+      class="card-tap flex items-center gap-3 p-3 rounded-xl border-2 transition-all
+             ${sel?'border-blue-500 bg-blue-50':'border-slate-100 bg-white'}">
+      <div class="w-5 h-5 rounded-full border-2 flex-shrink-0 transition-all ${sel?'border-blue-500 bg-blue-500':'border-slate-300'} flex items-center justify-center">
+        ${sel?'<svg width="9" height="9" viewBox="0 0 9 9" fill="none"><path d="M1.5 4.5L3.5 6.5L7.5 2.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+      </div>
+      <span class="text-sm ${sel?'text-blue-800 font-bold':'text-slate-700'}">${p}</span>
+    </div>`;
+}
+
+function pickPatho(p) {
+  S.d.etio.principale = p;
+  document.getElementById('patho-list').innerHTML = PATHOLOGIES.map(x => pathoItem(x)).join('');
+}
+
+// ─────────────────────────────────────────────────────────
+//  STEP 5 — RÉCAPITULATIF
+// ─────────────────────────────────────────────────────────
+function renderRecap() {
+  stopTimer();
+  const t = TREATMENTS[S.d.traitement];
+  const p = S.d.patient;
+  const e = elapsed();
+  const eStr = e < 60 ? e + ' secondes' : Math.floor(e/60) + 'min ' + (e%60) + 's';
+
+  const now = new Date();
+  const fmt = d => { const [y,m,j] = d.split('-'); return `${j}/${m}/${y}`; };
+  const fmtDate = dt => `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
+  const today = fmtDate(now);
+  const endDate = new Date(now); endDate.setMonth(endDate.getMonth() + (parseInt(t.dureeInit)||3));
+  const end = fmtDate(endDate);
+
+  const typeLabel = { initiale:'Demande initiale', prolongation:'Prolongation', modification:'Modification' }[S.d.typedemande];
+
+  const paramRows = Object.entries(S.d.params).map(([k, v]) => {
+    const f = t.fields.find(x => x.id === k); if (!f) return '';
+    const disp = typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v);
+    const unit = f.unit ? ' ' + f.unit : '';
+    return `<div class="flex justify-between items-center px-4 py-2.5">
+      <span class="text-xs text-slate-500">${f.label}</span>
+      <span class="text-sm font-bold text-slate-800">${disp}${unit}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('main').innerHTML = `
+    <div class="px-4 py-5 space-y-4">
+
+      <!-- Succès header -->
+      <div class="text-center space-y-3 pt-2">
+        <div class="confetti-pop inline-flex w-16 h-16 bg-emerald-100 rounded-full items-center justify-center">
+          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+            <path d="M7 15L12 20L23 10" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-800">Prêt à signer</h2>
+          <p class="text-slate-500 text-sm mt-0.5">Vérifiez et signez la prescription</p>
+        </div>
+        <div class="timer-pop inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-full shadow-lg shadow-blue-200">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <circle cx="7.5" cy="7.5" r="6" stroke="white" stroke-width="1.5"/>
+            <path d="M7.5 4V7.5L9.5 9.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="font-bold text-sm">Complété en ${eStr}</span>
+        </div>
+      </div>
+
+      <!-- Entête doc -->
+      <div class="bg-gradient-to-br from-blue-700 to-blue-800 rounded-2xl p-4 text-white shadow-lg shadow-blue-200">
+        <div class="flex items-start justify-between mb-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-blue-300">${t.tag} · ${typeLabel}</div>
+            <div class="font-extrabold text-lg mt-0.5">${t.short}</div>
+            <div class="text-blue-300 text-xs mt-0.5">${t.label}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-blue-400 font-semibold uppercase tracking-wide">Forfait</div>
+            <div class="text-3xl font-extrabold">${t.forfait}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 bg-blue-900 bg-opacity-40 rounded-xl px-3 py-2.5 mt-2">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <circle cx="7" cy="5" r="2.5" stroke="#93c5fd" stroke-width="1.4"/>
+            <path d="M2.5 12C2.5 9.515 4.515 7.5 7 7.5C9.485 7.5 11.5 9.515 11.5 12" stroke="#93c5fd" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <span class="text-sm font-bold text-blue-100">${p.prenom} ${p.nom}</span>
+          ${p.ald ? '<span class="ml-auto text-[10px] bg-blue-600 text-blue-200 px-1.5 py-0.5 rounded font-bold">ALD</span>' : ''}
+          ${p.urgence ? '<span class="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded font-bold">⚡ URGENT</span>' : ''}
+        </div>
+      </div>
+
+      <!-- Dates -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-white rounded-xl border border-slate-100 p-3 text-center shadow-sm">
+          <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wide mb-1">Prescription</div>
+          <div class="font-bold text-slate-800">${today}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-100 p-3 text-center shadow-sm">
+          <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wide mb-1">Échéance</div>
+          <div class="font-bold text-slate-800">${end}</div>
+        </div>
+      </div>
+
+      <!-- Paramètres -->
+      <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
+        <div class="px-4 py-3 border-b border-slate-50 flex items-center gap-2">
+          ${trtIcon(t.id, true)}
+          <span class="text-sm font-bold text-slate-700">${t.short} — Paramètres</span>
+        </div>
+        <div class="divide-y divide-slate-50">${paramRows}</div>
+      </div>
+
+      <!-- Patient -->
+      <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
+        <div class="px-4 py-3 border-b border-slate-50">
+          <span class="text-sm font-bold text-slate-700">Patient</span>
+        </div>
+        <div class="divide-y divide-slate-50">
+          ${[[`Nom de naissance`, p.nom||'—'],[`Prénom`, p.prenom||'—'],[`Date de naissance`, p.ddn?fmt(p.ddn):'—']]
+            .concat(p.nss ? [[`N° Sécu`, p.nss]] : [])
+            .map(([l,v]) => `<div class="flex justify-between items-center px-4 py-2.5">
+              <span class="text-xs text-slate-500">${l}</span>
+              <span class="text-sm font-bold text-slate-800 font-${l.includes('Sécu')?'mono':'sans'}">${v}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Étiologie -->
+      <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+        <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wide mb-1.5">Étiologie principale</div>
+        <div class="font-bold text-slate-800 text-sm">${S.d.etio.principale||'—'}</div>
+        ${S.d.etio.secondaire ? `
+          <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wide mt-3 mb-1.5">Étiologie secondaire</div>
+          <div class="font-medium text-slate-600 text-sm">${S.d.etio.secondaire}</div>` : ''}
+      </div>
+
+      <!-- Gazométrie si présente -->
+      ${S.d.gazo.show ? `
+        <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
+          <div class="px-4 py-3 border-b border-slate-50">
+            <span class="text-sm font-bold text-slate-700">Gazométrie · ${S.d.gazo.date ? fmt(S.d.gazo.date) : 'date non précisée'}</span>
+          </div>
+          <div class="grid grid-cols-2">
+            ${[['pH (repos/air)', S.d.gazo.pH_air, ''],['PaO₂ (repos/air)', S.d.gazo.PaO2_air, 'mmHg'],
+               ['PaO₂ (sous ttt)', S.d.gazo.PaO2_O2, 'mmHg'],['PaCO₂ (repos)', S.d.gazo.PaCO2, 'mmHg'],
+               ['SpO₂ nocturne', S.d.gazo.SpO2, '%']]
+              .filter(([,v]) => v)
+              .map(([l,v,u]) => `<div class="p-3 border-b border-r border-slate-50">
+                <div class="text-[10px] text-slate-400">${l}</div>
+                <div class="font-extrabold text-slate-800 mt-0.5">${v} <span class="text-[10px] font-normal text-slate-400">${u}</span></div>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <div class="h-2"></div>
+    </div>
+  `;
+
+  document.getElementById('footer').innerHTML = `
+    <button onclick="signAndSend()"
+      class="card-tap w-full bg-emerald-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2.5 shadow-xl shadow-emerald-200 active:bg-emerald-700 transition-colors">
+      <svg width="19" height="19" viewBox="0 0 19 19" fill="none">
+        <path d="M15.5 9C15.5 12.5899 12.5899 15.5 9 15.5C5.41015 15.5 2.5 12.5899 2.5 9C2.5 5.41015 5.41015 2.5 9 2.5" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M12 2H17V7" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 9L17 2" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      Signer &amp; Transmettre la DEP
+    </button>
+  `;
+}
+
+// ─────────────────────────────────────────────────────────
+//  SIGN & SEND (démo)
+// ─────────────────────────────────────────────────────────
+function signAndSend() {
+  document.getElementById('footer').innerHTML = `
+    <div class="text-center py-2 space-y-3">
+      <div class="confetti-pop inline-flex w-16 h-16 bg-emerald-100 rounded-full items-center justify-center">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+          <path d="M7 15L12 20L23 10" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="font-extrabold text-slate-800">DEP transmise !</div>
+      <div class="text-xs text-slate-500">Envoyée au prestataire &amp; à la CPAM ✓</div>
+      <button onclick="showSplash()"
+        class="card-tap w-full bg-blue-600 text-white font-bold py-3.5 rounded-2xl active:bg-blue-700 mt-1 transition-colors shadow-lg shadow-blue-100">
+        Nouvelle prescription
+      </button>
+    </div>
+  `;
+  document.getElementById('main').scrollTop = 0;
+
+  // Hide timer display
+  const timerWrap = document.getElementById('timer-display');
+  if (timerWrap) { timerWrap.classList.add('hidden'); timerWrap.classList.remove('flex'); }
+}
+
+// ─────────────────────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────────────────────
+function animMain() {
+  const m = document.getElementById('main');
+  m.classList.remove('step-enter');
+  void m.offsetWidth;
+  m.classList.add('step-enter');
+}
+
+// ─────────────────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', showSplash);
+</script>
+</body>
+</html>
